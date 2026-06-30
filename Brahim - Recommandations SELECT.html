@@ -140,6 +140,8 @@
     .btn-accent:hover { background: var(--accent-light); }
     .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
     .btn-ghost:hover { background: var(--bg); }
+    .btn-success { background: #27ae60; color: #fff; }
+    .btn-success:hover { background: #2ecc71; }
     .btn-danger { background: var(--danger); color: #fff; }
     .btn-danger:hover { background: var(--danger-light); }
     .btn-sm { padding: 5px 11px; font-size: 0.8rem; }
@@ -162,7 +164,7 @@
     }
     .section-card-header {
       padding: 14px 20px; border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
     }
     .section-card-header h3 { font-size: 0.95rem; font-weight: 700; color: var(--primary); }
     .section-card-body { padding: 20px; }
@@ -252,7 +254,7 @@
 
     .modal {
       background: var(--white); border-radius: 14px;
-      box-shadow: var(--shadow-lg); width: 100%; max-width: 540px;
+      box-shadow: var(--shadow-lg); width: 100%; max-width: 560px;
       animation: slideUp 0.18s ease;
       max-height: 90vh; overflow-y: auto;
     }
@@ -282,9 +284,9 @@
     /* ── STATUS SELECT (inline) ── */
     .status-select-wrap { position: relative; display: inline-block; }
     .status-dropdown {
-      position: absolute; top: calc(100% + 4px); left: 0; z-index: 50;
+      position: fixed; z-index: 500;
       background: var(--white); border: 1px solid var(--border); border-radius: 8px;
-      box-shadow: var(--shadow-lg); min-width: 200px; overflow: hidden;
+      box-shadow: var(--shadow-lg); min-width: 210px; overflow: hidden;
       animation: fadeIn 0.12s ease;
     }
     .status-dropdown.hidden { display: none; }
@@ -294,16 +296,6 @@
     }
     .status-option:hover { background: var(--bg); }
     .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-
-    /* ── GLOBAL LEADS VIEW ── */
-    .stats-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
-    .stat-card {
-      background: var(--white); border-radius: 10px; padding: 14px 20px;
-      box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px;
-      min-width: 120px; flex: 1;
-    }
-    .stat-card .stat-value { font-size: 1.8rem; font-weight: 800; color: var(--primary); }
-    .stat-card .stat-label { font-size: 0.76rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
 
     /* ── TOAST ── */
     .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
@@ -330,12 +322,14 @@
     .confirm-box p  { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 20px; }
     .confirm-btns   { display: flex; gap: 10px; justify-content: center; }
 
+    /* ── HIDDEN ── */
+    .hidden { display: none !important; }
+
     @media (max-width: 700px) {
       .app { flex-direction: column; height: auto; }
       .sidebar { width: 100%; height: auto; max-height: 220px; }
       .main { padding: 16px; }
       .form-grid { grid-template-columns: 1fr; }
-      .stats-row .stat-card { min-width: 100px; }
     }
   </style>
 </head>
@@ -344,6 +338,7 @@
 <header>
   <h1><span>Brahim</span> - recommandations <span>SELECT</span></h1>
   <div class="header-actions">
+    <button class="btn btn-success btn-sm" onclick="exportAllCSV()">⬇ Export Excel</button>
     <button class="btn btn-ghost btn-sm" onclick="window.open('Vue Globale.html','_blank')">📊 Vue globale</button>
     <button class="btn btn-accent btn-sm" onclick="openNewClientModal()">＋ Nouveau client</button>
   </div>
@@ -375,7 +370,7 @@
       <small>ou ajoutez-en un nouveau</small>
       <button class="btn btn-accent" style="margin-top:8px" onclick="openNewClientModal()">＋ Ajouter un client</button>
     </div>
-    <div id="clientDetail" class="hidden"></div>
+    <div id="clientDetail"></div>
   </main>
 </div>
 
@@ -446,7 +441,7 @@
           <label>Lien avec le recommandant</label>
           <input type="text" id="leadRelation" placeholder="Ex: Collègue de travail, ami d'enfance…" />
         </div>
-        <div class="form-group full">
+        <div class="form-group">
           <label>Statut</label>
           <select id="leadStatus">
             <option value="none">Non contacté</option>
@@ -455,6 +450,10 @@
             <option value="rdv">RDV fixé</option>
             <option value="callback">Doit me recontacter</option>
           </select>
+        </div>
+        <div class="form-group">
+          <label>Date de contact</label>
+          <input type="date" id="leadContactDate" />
         </div>
         <div class="form-group full">
           <label>Notes</label>
@@ -581,6 +580,7 @@ function renderClientDetail() {
         </div>
       </div>
       <div class="btn-row">
+        <button class="btn btn-success btn-sm" onclick="exportClientCSV('${c.id}')">⬇ Export Excel</button>
         <button class="btn btn-ghost btn-sm" onclick="openEditClientModal('${c.id}')">✏️ Modifier</button>
         <button class="btn btn-danger btn-sm" onclick="deleteClient('${c.id}')">🗑️ Supprimer</button>
       </div>
@@ -641,7 +641,7 @@ function renderLeadsTable(leads, clientId) {
   return `<table>
     <thead><tr>
       <th>Prénom / Nom</th><th>Âge</th><th>Région</th><th>Métier</th>
-      <th>Téléphone</th><th>Lien</th><th>Statut</th><th>Notes</th><th></th>
+      <th>Téléphone</th><th>Lien</th><th>Statut</th><th>Dernier contact</th><th>Notes</th><th></th>
     </tr></thead>
     <tbody>
     ${leads.map(l => `<tr>
@@ -659,6 +659,7 @@ function renderLeadsTable(leads, clientId) {
           </span>
         </div>
       </td>
+      <td style="font-size:0.82rem;color:var(--text-muted)">${l.contactDate ? fmtDate(l.contactDate) : '—'}</td>
       <td style="max-width:160px;color:var(--text-muted);font-size:0.82rem">${esc(l.notes||'')}</td>
       <td>
         <div class="actions-cell">
@@ -670,7 +671,6 @@ function renderLeadsTable(leads, clientId) {
     </tbody>
   </table>`;
 }
-
 
 // ── MODALS ─────────────────────────────────────────────────────────────────
 function openNewClientModal() {
@@ -715,7 +715,7 @@ function saveClient() {
 
 function deleteClient(id) {
   const c = state.clients.find(x => x.id === id);
-  confirm(`Supprimer "${c.name}" ?`, `Tous les leads associés seront supprimés.`, () => {
+  confirm2(`Supprimer "${c.name}" ?`, `Tous les leads associés seront supprimés.`, () => {
     state.clients = state.clients.filter(x => x.id !== id);
     if (currentClientId === id) { currentClientId = null; showView('empty'); }
     save(); renderSidebar();
@@ -734,7 +734,7 @@ function addFirstname(clientId) {
   c.firstnames.push(val);
   if (!c.leads) c.leads = [];
   if (!c.leads.find(l => l.firstname === val && !l.lastname)) {
-    c.leads.push({ id: uid(), firstname: val, lastname: '', age: '', region: '', job: '', phone: '', relation: '', status: 'none', notes: '' });
+    c.leads.push({ id: uid(), firstname: val, lastname: '', age: '', region: '', job: '', phone: '', relation: '', status: 'none', contactDate: '', notes: '' });
   }
   inp.value = '';
   save(); renderClientDetail(); renderSidebar();
@@ -764,20 +764,21 @@ function openEditLeadModal(clientId, leadId) {
   editingLeadId = leadId;
   currentClientId = clientId;
   document.getElementById('leadModalTitle').textContent = `Modifier – ${l.firstname}`;
-  document.getElementById('leadFirstname').value = l.firstname  || '';
-  document.getElementById('leadLastname').value  = l.lastname   || '';
-  document.getElementById('leadAge').value       = l.age        || '';
-  document.getElementById('leadRegion').value    = l.region     || '';
-  document.getElementById('leadJob').value       = l.job        || '';
-  document.getElementById('leadPhone').value     = l.phone      || '';
-  document.getElementById('leadRelation').value  = l.relation   || '';
-  document.getElementById('leadStatus').value    = l.status     || 'none';
-  document.getElementById('leadNotes').value     = l.notes      || '';
+  document.getElementById('leadFirstname').value  = l.firstname    || '';
+  document.getElementById('leadLastname').value   = l.lastname     || '';
+  document.getElementById('leadAge').value        = l.age          || '';
+  document.getElementById('leadRegion').value     = l.region       || '';
+  document.getElementById('leadJob').value        = l.job          || '';
+  document.getElementById('leadPhone').value      = l.phone        || '';
+  document.getElementById('leadRelation').value   = l.relation     || '';
+  document.getElementById('leadStatus').value     = l.status       || 'none';
+  document.getElementById('leadContactDate').value= l.contactDate  || '';
+  document.getElementById('leadNotes').value      = l.notes        || '';
   openModal('leadModal');
 }
 
 function clearLeadForm() {
-  ['leadFirstname','leadLastname','leadAge','leadRegion','leadJob','leadPhone','leadRelation','leadNotes']
+  ['leadFirstname','leadLastname','leadAge','leadRegion','leadJob','leadPhone','leadRelation','leadNotes','leadContactDate']
     .forEach(id => document.getElementById(id).value = '');
   document.getElementById('leadStatus').value = 'none';
 }
@@ -789,14 +790,15 @@ function saveLead() {
 
   const data = {
     firstname,
-    lastname: document.getElementById('leadLastname').value.trim(),
-    age:      document.getElementById('leadAge').value || '',
-    region:   document.getElementById('leadRegion').value.trim(),
-    job:      document.getElementById('leadJob').value.trim(),
-    phone:    document.getElementById('leadPhone').value.trim(),
-    relation: document.getElementById('leadRelation').value.trim(),
-    status:   document.getElementById('leadStatus').value || 'none',
-    notes:    document.getElementById('leadNotes').value.trim(),
+    lastname:    document.getElementById('leadLastname').value.trim(),
+    age:         document.getElementById('leadAge').value || '',
+    region:      document.getElementById('leadRegion').value.trim(),
+    job:         document.getElementById('leadJob').value.trim(),
+    phone:       document.getElementById('leadPhone').value.trim(),
+    relation:    document.getElementById('leadRelation').value.trim(),
+    status:      document.getElementById('leadStatus').value || 'none',
+    contactDate: document.getElementById('leadContactDate').value || '',
+    notes:       document.getElementById('leadNotes').value.trim(),
   };
 
   if (editingLeadId) {
@@ -813,11 +815,53 @@ function saveLead() {
 function deleteLead(clientId, leadId) {
   const c = state.clients.find(x => x.id === clientId);
   const l = c.leads.find(x => x.id === leadId);
-  confirm(`Supprimer le lead "${l.firstname}" ?`, 'Cette action est irréversible.', () => {
+  confirm2(`Supprimer le lead "${l.firstname}" ?`, 'Cette action est irréversible.', () => {
     c.leads = c.leads.filter(x => x.id !== leadId);
     save(); renderClientDetail(); renderSidebar();
     toast('Lead supprimé.', 'success');
   });
+}
+
+// ── EXPORT CSV ────────────────────────────────────────────────────────────
+function csvRow(fields) {
+  return fields.map(f => {
+    const s = String(f ?? '');
+    return s.includes(',') || s.includes('"') || s.includes('\n')
+      ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(',');
+}
+
+const CSV_HEADERS = ['Recommandant','Prénom','Nom','Âge','Région','Métier','Téléphone','Lien','Statut','Dernier contact','Notes'];
+
+function exportClientCSV(clientId) {
+  const c = state.clients.find(x => x.id === clientId);
+  if (!c || !c.leads || !c.leads.length) { toast('Aucun lead à exporter.', 'error'); return; }
+  const rows = [CSV_HEADERS, ...c.leads.map(l => [
+    c.name, l.firstname, l.lastname, l.age, l.region, l.job, l.phone,
+    l.relation, STATUS_LABELS[l.status||'none'], l.contactDate ? fmtDate(l.contactDate) : '', l.notes
+  ]).map(csvRow)];
+  downloadCSV(rows.join('\n'), `leads_${c.name.replace(/\s+/g,'_')}.csv`);
+  toast('Export téléchargé.', 'success');
+}
+
+function exportAllCSV() {
+  const allLeads = state.clients.flatMap(c => (c.leads||[]).map(l => [
+    c.name, l.firstname, l.lastname, l.age, l.region, l.job, l.phone,
+    l.relation, STATUS_LABELS[l.status||'none'], l.contactDate ? fmtDate(l.contactDate) : '', l.notes
+  ]));
+  if (!allLeads.length) { toast('Aucun lead à exporter.', 'error'); return; }
+  const rows = [CSV_HEADERS, ...allLeads.map(csvRow)];
+  downloadCSV(rows.join('\n'), 'tous_les_leads.csv');
+  toast('Export téléchargé.', 'success');
+}
+
+function downloadCSV(content, filename) {
+  const bom = '﻿';
+  const blob = new Blob([bom + content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
 }
 
 // ── STATUS INLINE ──────────────────────────────────────────────────────────
@@ -827,9 +871,8 @@ function openStatusDropdown(e, clientId, leadId) {
   statusTargetLeadId   = leadId;
   const dd = document.getElementById('statusDropdown');
   const rect = e.target.getBoundingClientRect();
-  dd.style.top  = (rect.bottom + window.scrollY + 4) + 'px';
-  dd.style.left = (rect.left  + window.scrollX)      + 'px';
-  dd.style.position = 'fixed';
+  dd.style.top  = (rect.bottom + 4) + 'px';
+  dd.style.left = rect.left + 'px';
   dd.classList.remove('hidden');
 }
 
@@ -838,7 +881,7 @@ function setStatus(s) {
   const l = c.leads.find(x => x.id === statusTargetLeadId);
   l.status = s;
   save(); closeStatusDropdown(); renderClientDetail(); renderSidebar();
-  toast(`Statut mis à jour : ${STATUS_LABELS[s]}`, 'success');
+  toast(`Statut : ${STATUS_LABELS[s]}`, 'success');
 }
 
 function closeStatusDropdown() {
@@ -864,7 +907,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') {
 }});
 
 // ── CONFIRM ───────────────────────────────────────────────────────────────
-function confirm(title, msg, cb) {
+function confirm2(title, msg, cb) {
   document.getElementById('confirmTitle').textContent = title;
   document.getElementById('confirmMsg').textContent   = msg;
   document.getElementById('confirmOverlay').classList.remove('hidden');

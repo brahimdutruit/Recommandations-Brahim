@@ -58,6 +58,7 @@
       font-style: italic;
     }
     header h1 span { color: var(--accent); }
+    .header-btns { display: flex; gap: 10px; align-items: center; }
     .back-btn {
       padding: 7px 16px; border-radius: 7px; font-size: 0.87rem; font-weight: 600;
       cursor: pointer; border: 1px solid rgba(255,255,255,0.3);
@@ -66,8 +67,15 @@
       text-decoration: none;
     }
     .back-btn:hover { background: rgba(255,255,255,0.2); }
+    .export-btn {
+      padding: 7px 16px; border-radius: 7px; font-size: 0.87rem; font-weight: 600;
+      cursor: pointer; border: none;
+      background: #27ae60; color: #fff;
+      display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+    }
+    .export-btn:hover { background: #2ecc71; }
 
-    .page { max-width: 1300px; margin: 0 auto; padding: 32px 28px; }
+    .page { max-width: 1400px; margin: 0 auto; padding: 32px 28px; }
 
     /* ── STATS ── */
     .stats-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 28px; }
@@ -83,10 +91,10 @@
     .toolbar {
       background: var(--white); border-radius: var(--radius);
       box-shadow: var(--shadow); padding: 16px 20px;
-      display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+      display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end;
       margin-bottom: 20px;
     }
-    .toolbar-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+    .toolbar-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; }
     .toolbar-group label { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
     .toolbar-group select, .toolbar-group input {
       padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px;
@@ -160,6 +168,17 @@
     }
     .group-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
 
+    /* ── TOAST ── */
+    .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      background: var(--primary); color: #fff; padding: 11px 18px; border-radius: 8px;
+      font-size: 0.88rem; box-shadow: var(--shadow-lg); animation: slideToast 0.2s ease;
+      max-width: 300px;
+    }
+    .toast.success { background: #27ae60; }
+    .toast.error   { background: var(--danger); }
+    @keyframes slideToast { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
     @media (max-width: 700px) {
       .page { padding: 16px; }
       .stats-row .stat-card { min-width: 100px; }
@@ -170,7 +189,10 @@
 
 <header>
   <h1><span>Brahim</span> - recommandations <span>SELECT</span></h1>
-  <a class="back-btn" href="Brahim - Recommandations SELECT.html">← Retour</a>
+  <div class="header-btns">
+    <button class="export-btn" onclick="exportCSV()">⬇ Export Excel</button>
+    <a class="back-btn" href="Brahim - Recommandations SELECT.html">← Retour</a>
+  </div>
 </header>
 
 <div class="page">
@@ -183,10 +205,11 @@
     <div class="toolbar-group">
       <label>Trier par</label>
       <div class="sort-btn-row" id="sortBtns">
-        <button class="sort-btn active" data-sort="client" onclick="setSort('client')">Client</button>
-        <button class="sort-btn" data-sort="status"  onclick="setSort('status')">Statut</button>
-        <button class="sort-btn" data-sort="name"    onclick="setSort('name')">Nom</button>
-        <button class="sort-btn" data-sort="region"  onclick="setSort('region')">Région</button>
+        <button class="sort-btn active" data-sort="client"  onclick="setSort('client')">Client</button>
+        <button class="sort-btn"        data-sort="status"  onclick="setSort('status')">Statut</button>
+        <button class="sort-btn"        data-sort="name"    onclick="setSort('name')">Nom</button>
+        <button class="sort-btn"        data-sort="region"  onclick="setSort('region')">Région</button>
+        <button class="sort-btn"        data-sort="contact" onclick="setSort('contact')">Date contact</button>
       </div>
     </div>
     <div class="toolbar-group">
@@ -225,6 +248,9 @@
 
 </div>
 
+<!-- TOASTS -->
+<div class="toast-container" id="toasts"></div>
+
 <script>
 const STATUS_LABELS = {
   none:      'Non contacté',
@@ -242,6 +268,11 @@ let sortDir = 1;
 function esc(s) {
   if (!s) return '';
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmtDate(d) {
+  if (!d) return '';
+  const [y,m,j] = d.split('-');
+  return `${j}.${m}.${y}`;
 }
 
 function getAllLeads() {
@@ -300,8 +331,9 @@ function sortLeads(leads) {
     let va, vb;
     if (currentSort === 'client')  { va = a._client.toLowerCase(); vb = b._client.toLowerCase(); }
     if (currentSort === 'status')  { va = STATUS_ORDER[a.status||'none'] ?? 9; vb = STATUS_ORDER[b.status||'none'] ?? 9; }
-    if (currentSort === 'name')    { va = (a.firstname+a.lastname).toLowerCase(); vb = (b.firstname+b.lastname).toLowerCase(); }
+    if (currentSort === 'name')    { va = (a.firstname+(a.lastname||'')).toLowerCase(); vb = (b.firstname+(b.lastname||'')).toLowerCase(); }
     if (currentSort === 'region')  { va = (a.region||'').toLowerCase(); vb = (b.region||'').toLowerCase(); }
+    if (currentSort === 'contact') { va = a.contactDate || 'zzzz'; vb = b.contactDate || 'zzzz'; }
     if (va < vb) return -1 * sortDir;
     if (va > vb) return  1 * sortDir;
     return 0;
@@ -318,7 +350,8 @@ function rowHtml(l) {
     <td>${l.phone ? `<a href="tel:${esc(l.phone)}" style="color:var(--primary)">${esc(l.phone)}</a>` : '—'}</td>
     <td>${esc(l.relation||'—')}</td>
     <td><span class="status-badge ${l.status||'none'}">${STATUS_LABELS[l.status||'none']}</span></td>
-    <td style="max-width:160px;color:var(--text-muted);font-size:0.82rem">${esc(l.notes||'')}</td>
+    <td style="font-size:0.82rem;color:var(--text-muted)">${l.contactDate ? fmtDate(l.contactDate) : '—'}</td>
+    <td style="max-width:150px;color:var(--text-muted);font-size:0.82rem">${esc(l.notes||'')}</td>
   </tr>`;
 }
 
@@ -327,7 +360,7 @@ const TABLE_HEAD = `<table>
     <th>Prénom / Nom</th>
     <th>Client recommandant</th>
     <th>Âge</th><th>Région</th><th>Métier</th>
-    <th>Téléphone</th><th>Lien</th><th>Statut</th><th>Notes</th>
+    <th>Téléphone</th><th>Lien</th><th>Statut</th><th>Dernier contact</th><th>Notes</th>
   </tr></thead><tbody>`;
 
 function render() {
@@ -348,7 +381,7 @@ function render() {
     return true;
   });
 
-  renderStats(getAllLeads()); // stats always on full data
+  renderStats(getAllLeads());
   document.getElementById('tableCount').textContent = `${leads.length} lead(s) affichés`;
 
   const sorted = sortLeads(leads);
@@ -358,12 +391,10 @@ function render() {
     return;
   }
 
-  // Grouping when sorting by client or status
   if (currentSort === 'client' || currentSort === 'status') {
-    const key = currentSort === 'client' ? '_client' : 'status';
     const groups = {};
     sorted.forEach(l => {
-      const gk = currentSort === 'client' ? l._client : (STATUS_LABELS[l.status||'none']);
+      const gk = currentSort === 'client' ? l._client : STATUS_LABELS[l.status||'none'];
       if (!groups[gk]) groups[gk] = [];
       groups[gk].push(l);
     });
@@ -380,7 +411,58 @@ function render() {
   }
 }
 
-// Poll for localStorage changes (data updated in main app)
+// ── EXPORT CSV ─────────────────────────────────────────────────────────────
+function csvRow(fields) {
+  return fields.map(f => {
+    const s = String(f ?? '');
+    return s.includes(',') || s.includes('"') || s.includes('\n')
+      ? `"${s.replace(/"/g, '""')}"` : s;
+  }).join(',');
+}
+
+function exportCSV() {
+  state = JSON.parse(localStorage.getItem('gestreco') || 'null') || { clients: [] };
+  const filterStatus = document.getElementById('filterStatus').value;
+  const filterClient = document.getElementById('filterClient').value;
+  const q = (document.getElementById('searchInput').value || '').toLowerCase();
+
+  let leads = getAllLeads().filter(l => {
+    if (filterStatus !== 'all' && (l.status||'none') !== filterStatus) return false;
+    if (filterClient !== 'all' && l._clientId !== filterClient) return false;
+    if (q) {
+      const hay = [l.firstname, l.lastname, l.region, l.job, l._client, l.relation, l.notes].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!leads.length) { toast('Aucun lead à exporter.', 'error'); return; }
+
+  const headers = ['Recommandant','Prénom','Nom','Âge','Région','Métier','Téléphone','Lien','Statut','Dernier contact','Notes'];
+  const rows = [headers, ...leads.map(l => [
+    l._client, l.firstname, l.lastname, l.age, l.region, l.job, l.phone,
+    l.relation, STATUS_LABELS[l.status||'none'], l.contactDate ? fmtDate(l.contactDate) : '', l.notes
+  ])].map(csvRow);
+
+  const bom = '﻿';
+  const blob = new Blob([bom + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'leads_export.csv'; a.click();
+  URL.revokeObjectURL(url);
+  toast('Export téléchargé.', 'success');
+}
+
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toasts');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// Poll for localStorage changes
 setInterval(() => {
   const fresh = JSON.parse(localStorage.getItem('gestreco') || 'null') || { clients: [] };
   if (JSON.stringify(fresh) !== JSON.stringify(state)) render();
