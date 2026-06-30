@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GestReco – Gestion des Recommandations</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --white: #ffffff;
+      --primary: #1a3c5e;
+      --primary-light: #2a5a8a;
+      --accent: #c8a84b;
+      --accent-light: #e8c96e;
+      --text: #1e2a38;
+      --text-muted: #6b7a8d;
+      --border: #dce3ed;
+      --danger: #c0392b;
+      --danger-light: #e74c3c;
+      --radius: 10px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08);
+      --shadow-lg: 0 4px 24px rgba(0,0,0,0.13);
+
+      --status-none: #95a5a6;
+      --status-none-bg: #ecf0f1;
+      --status-unreached: #2980b9;
+      --status-unreached-bg: #d6eaf8;
+      --status-refused: #c0392b;
+      --status-refused-bg: #fadbd8;
+      --status-rdv: #27ae60;
+      --status-rdv-bg: #d5f5e3;
+      --status-callback: #e67e22;
+      --status-callback-bg: #fdebd0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 0 28px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+      position: sticky; top: 0; z-index: 100;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0.5px; font-family: 'Baskerville Old Face', 'Baskerville', 'Book Antiqua', serif; font-style: italic; }
+    header h1 span { color: var(--accent); }
+    header .header-actions { display: flex; gap: 10px; align-items: center; }
+
+    /* ── LAYOUT ── */
+    .app { display: flex; height: calc(100vh - 60px); overflow: hidden; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 280px; min-width: 220px;
+      background: var(--white);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 16px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .sidebar-header h2 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); letter-spacing: 1px; }
+    .search-input {
+      width: 100%; padding: 8px 12px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.88rem; color: var(--text);
+      background: var(--bg); outline: none;
+    }
+    .search-input:focus { border-color: var(--primary-light); }
+
+    .client-list { overflow-y: auto; flex: 1; padding: 8px 0; }
+    .client-item {
+      padding: 11px 16px; cursor: pointer;
+      border-left: 3px solid transparent;
+      transition: all 0.15s;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .client-item:hover { background: var(--bg); }
+    .client-item.active {
+      background: #eef4fb;
+      border-left-color: var(--primary);
+    }
+    .client-item .client-name { font-size: 0.93rem; font-weight: 600; }
+    .client-item .client-meta { font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; }
+    .client-item .badge {
+      background: var(--primary); color: #fff;
+      font-size: 0.72rem; font-weight: 700;
+      padding: 2px 7px; border-radius: 99px;
+      min-width: 22px; text-align: center;
+    }
+    .sidebar-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── MAIN ── */
+    .main { flex: 1; overflow-y: auto; padding: 28px; }
+
+    /* ── EMPTY STATE ── */
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100%; color: var(--text-muted); text-align: center; gap: 12px;
+    }
+    .empty-state svg { opacity: 0.25; }
+    .empty-state p { font-size: 1rem; }
+    .empty-state small { font-size: 0.83rem; }
+
+    /* ── CLIENT DETAIL ── */
+    .client-detail-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+    }
+    .client-title { font-size: 1.4rem; font-weight: 700; color: var(--primary); }
+    .client-subtitle { font-size: 0.85rem; color: var(--text-muted); margin-top: 3px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      padding: 8px 16px; border-radius: 7px; font-size: 0.87rem; font-weight: 600;
+      cursor: pointer; border: none; transition: all 0.15s; display: inline-flex;
+      align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-accent { background: var(--accent); color: var(--primary); }
+    .btn-accent:hover { background: var(--accent-light); }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--bg); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: var(--danger-light); }
+    .btn-sm { padding: 5px 11px; font-size: 0.8rem; }
+    .btn-icon { padding: 6px 9px; }
+    .btn-full { width: 100%; justify-content: center; }
+
+    /* ── PHASE BADGE ── */
+    .phase-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 99px; font-size: 0.76rem; font-weight: 700;
+      margin-bottom: 16px;
+    }
+    .phase-1 { background: #fdebd0; color: #935116; }
+    .phase-2 { background: #d5f5e3; color: #1d6a3a; }
+
+    /* ── SECTION CARD ── */
+    .section-card {
+      background: var(--white); border-radius: var(--radius);
+      box-shadow: var(--shadow); margin-bottom: 20px; overflow: hidden;
+    }
+    .section-card-header {
+      padding: 14px 20px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .section-card-header h3 { font-size: 0.95rem; font-weight: 700; color: var(--primary); }
+    .section-card-body { padding: 20px; }
+
+    /* ── FIRST NAMES CHIPS ── */
+    .names-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .name-chip {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 20px; padding: 5px 14px; font-size: 0.88rem; font-weight: 600;
+      display: flex; align-items: center; gap: 6px; color: var(--primary);
+    }
+    .name-chip .remove-chip {
+      cursor: pointer; color: var(--text-muted); font-size: 1rem; line-height: 1;
+      background: none; border: none; padding: 0; margin: 0;
+      transition: color 0.15s;
+    }
+    .name-chip .remove-chip:hover { color: var(--danger); }
+
+    .add-name-row { display: flex; gap: 8px; }
+    .text-input {
+      flex: 1; padding: 8px 12px; border: 1px solid var(--border);
+      border-radius: 7px; font-size: 0.88rem; color: var(--text); outline: none;
+    }
+    .text-input:focus { border-color: var(--primary-light); box-shadow: 0 0 0 2px rgba(26,60,94,0.1); }
+
+    /* ── LEADS TABLE ── */
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+    .filter-btn {
+      padding: 5px 13px; border-radius: 99px; font-size: 0.8rem; font-weight: 600;
+      border: 1.5px solid var(--border); background: var(--white); cursor: pointer;
+      transition: all 0.15s; color: var(--text-muted);
+    }
+    .filter-btn.active, .filter-btn:hover { border-color: var(--primary); color: var(--primary); background: #eef4fb; }
+    .filter-btn[data-f="unreached"].active { border-color: var(--status-unreached); color: var(--status-unreached); background: var(--status-unreached-bg); }
+    .filter-btn[data-f="refused"].active  { border-color: var(--status-refused);  color: var(--status-refused);  background: var(--status-refused-bg); }
+    .filter-btn[data-f="rdv"].active      { border-color: var(--status-rdv);      color: var(--status-rdv);      background: var(--status-rdv-bg); }
+    .filter-btn[data-f="callback"].active { border-color: var(--status-callback); color: var(--status-callback); background: var(--status-callback-bg); }
+
+    .leads-table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th {
+      text-align: left; padding: 9px 12px; font-size: 0.75rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);
+      border-bottom: 2px solid var(--border); white-space: nowrap;
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafbfd; }
+    td.name-cell { font-weight: 700; color: var(--primary); }
+
+    /* ── STATUS BADGE ── */
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700;
+      white-space: nowrap; cursor: pointer; border: 1.5px solid transparent;
+      transition: all 0.15s;
+    }
+    .status-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .status-badge.none      { color: var(--status-none);      background: var(--status-none-bg);      border-color: var(--status-none); }
+    .status-badge.none::before { background: var(--status-none); }
+    .status-badge.unreached { color: var(--status-unreached); background: var(--status-unreached-bg); border-color: var(--status-unreached); }
+    .status-badge.unreached::before { background: var(--status-unreached); }
+    .status-badge.refused   { color: var(--status-refused);   background: var(--status-refused-bg);   border-color: var(--status-refused); }
+    .status-badge.refused::before { background: var(--status-refused); }
+    .status-badge.rdv       { color: var(--status-rdv);       background: var(--status-rdv-bg);       border-color: var(--status-rdv); }
+    .status-badge.rdv::before { background: var(--status-rdv); }
+    .status-badge.callback  { color: var(--status-callback);  background: var(--status-callback-bg);  border-color: var(--status-callback); }
+    .status-badge.callback::before { background: var(--status-callback); }
+
+    .actions-cell { display: flex; gap: 6px; }
+
+    /* ── EMPTY TABLE ── */
+    .table-empty {
+      text-align: center; padding: 36px; color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 1000; padding: 16px;
+      animation: fadeIn 0.15s ease;
+    }
+    .modal-overlay.hidden { display: none; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal {
+      background: var(--white); border-radius: 14px;
+      box-shadow: var(--shadow-lg); width: 100%; max-width: 540px;
+      animation: slideUp 0.18s ease;
+      max-height: 90vh; overflow-y: auto;
+    }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+    .modal-header {
+      padding: 20px 24px 14px; display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-header h2 { font-size: 1.05rem; font-weight: 700; color: var(--primary); }
+    .modal-close { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 1.4rem; line-height: 1; }
+    .modal-close:hover { color: var(--danger); }
+    .modal-body { padding: 20px 24px; }
+    .modal-footer { padding: 14px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+
+    /* ── FORM ── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .form-group input, .form-group select, .form-group textarea {
+      padding: 9px 12px; border: 1px solid var(--border); border-radius: 7px;
+      font-size: 0.9rem; color: var(--text); outline: none; background: var(--white);
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--primary-light); box-shadow: 0 0 0 2px rgba(26,60,94,0.1); }
+
+    /* ── STATUS SELECT (inline) ── */
+    .status-select-wrap { position: relative; display: inline-block; }
+    .status-dropdown {
+      position: absolute; top: calc(100% + 4px); left: 0; z-index: 50;
+      background: var(--white); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: var(--shadow-lg); min-width: 200px; overflow: hidden;
+      animation: fadeIn 0.12s ease;
+    }
+    .status-dropdown.hidden { display: none; }
+    .status-option {
+      padding: 9px 14px; cursor: pointer; display: flex; align-items: center; gap: 9px;
+      font-size: 0.85rem; font-weight: 600; transition: background 0.1s;
+    }
+    .status-option:hover { background: var(--bg); }
+    .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── GLOBAL LEADS VIEW ── */
+    .stats-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+    .stat-card {
+      background: var(--white); border-radius: 10px; padding: 14px 20px;
+      box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px;
+      min-width: 120px; flex: 1;
+    }
+    .stat-card .stat-value { font-size: 1.8rem; font-weight: 800; color: var(--primary); }
+    .stat-card .stat-label { font-size: 0.76rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ── TOAST ── */
+    .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
+    .toast {
+      background: var(--primary); color: #fff; padding: 11px 18px; border-radius: 8px;
+      font-size: 0.88rem; box-shadow: var(--shadow-lg); animation: slideToast 0.2s ease;
+      max-width: 300px;
+    }
+    .toast.success { background: #27ae60; }
+    .toast.error   { background: var(--danger); }
+    @keyframes slideToast { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+    /* ── CONFIRM DIALOG ── */
+    .confirm-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      display: flex; align-items: center; justify-content: center; z-index: 2000;
+    }
+    .confirm-overlay.hidden { display: none; }
+    .confirm-box {
+      background: var(--white); border-radius: 12px; padding: 28px 32px;
+      box-shadow: var(--shadow-lg); max-width: 380px; width: 90%; text-align: center;
+    }
+    .confirm-box h3 { font-size: 1rem; font-weight: 700; margin-bottom: 10px; }
+    .confirm-box p  { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 20px; }
+    .confirm-btns   { display: flex; gap: 10px; justify-content: center; }
+
+    @media (max-width: 700px) {
+      .app { flex-direction: column; height: auto; }
+      .sidebar { width: 100%; height: auto; max-height: 220px; }
+      .main { padding: 16px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .stats-row .stat-card { min-width: 100px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1><span>Brahim</span> - recommandations <span>SELECT</span></h1>
+  <div class="header-actions">
+    <button class="btn btn-ghost btn-sm" onclick="window.open('Vue Globale.html','_blank')">📊 Vue globale</button>
+    <button class="btn btn-accent btn-sm" onclick="openNewClientModal()">＋ Nouveau client</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2>Mes clients</h2>
+      <input class="search-input" type="text" placeholder="Rechercher un client…" oninput="filterClients(this.value)" />
+    </div>
+    <div class="client-list" id="clientList"></div>
+    <div class="sidebar-footer">
+      <button class="btn btn-primary btn-full btn-sm" onclick="openNewClientModal()">＋ Ajouter un client</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="mainContent">
+    <div class="empty-state" id="emptyState">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+        <circle cx="9" cy="7" r="4"/>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </svg>
+      <p>Sélectionnez un client dans la liste</p>
+      <small>ou ajoutez-en un nouveau</small>
+      <button class="btn btn-accent" style="margin-top:8px" onclick="openNewClientModal()">＋ Ajouter un client</button>
+    </div>
+    <div id="clientDetail" class="hidden"></div>
+  </main>
+</div>
+
+<!-- MODAL CLIENT -->
+<div class="modal-overlay hidden" id="clientModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="clientModalTitle">Nouveau client</h2>
+      <button class="modal-close" onclick="closeModal('clientModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Prénom & Nom du client</label>
+          <input type="text" id="clientName" placeholder="Ex: Jean Dupont" />
+        </div>
+        <div class="form-group">
+          <label>Date du 1er RDV</label>
+          <input type="date" id="clientDate1" />
+        </div>
+        <div class="form-group">
+          <label>Date du 2ème RDV</label>
+          <input type="date" id="clientDate2" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('clientModal')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveClient()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL LEAD -->
+<div class="modal-overlay hidden" id="leadModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="leadModalTitle">Nouveau lead</h2>
+      <button class="modal-close" onclick="closeModal('leadModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Prénom *</label>
+          <input type="text" id="leadFirstname" placeholder="Prénom" />
+        </div>
+        <div class="form-group">
+          <label>Nom</label>
+          <input type="text" id="leadLastname" placeholder="Nom de famille" />
+        </div>
+        <div class="form-group">
+          <label>Âge</label>
+          <input type="number" id="leadAge" placeholder="Ex: 42" min="18" max="99" />
+        </div>
+        <div class="form-group">
+          <label>Région</label>
+          <input type="text" id="leadRegion" placeholder="Ex: Genève, Vaud…" />
+        </div>
+        <div class="form-group">
+          <label>Métier / Profession</label>
+          <input type="text" id="leadJob" placeholder="Ex: Ingénieur, Médecin…" />
+        </div>
+        <div class="form-group">
+          <label>Téléphone</label>
+          <input type="tel" id="leadPhone" placeholder="Ex: +41 79 123 45 67" />
+        </div>
+        <div class="form-group full">
+          <label>Lien avec le recommandant</label>
+          <input type="text" id="leadRelation" placeholder="Ex: Collègue de travail, ami d'enfance…" />
+        </div>
+        <div class="form-group full">
+          <label>Statut</label>
+          <select id="leadStatus">
+            <option value="none">Non contacté</option>
+            <option value="unreached">Pas atteint</option>
+            <option value="refused">Refus</option>
+            <option value="rdv">RDV fixé</option>
+            <option value="callback">Doit me recontacter</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Notes</label>
+          <input type="text" id="leadNotes" placeholder="Remarques optionnelles…" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('leadModal')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveLead()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRM -->
+<div class="confirm-overlay hidden" id="confirmOverlay">
+  <div class="confirm-box">
+    <h3 id="confirmTitle">Confirmer la suppression</h3>
+    <p id="confirmMsg">Cette action est irréversible.</p>
+    <div class="confirm-btns">
+      <button class="btn btn-ghost" onclick="closeConfirm(false)">Annuler</button>
+      <button class="btn btn-danger" onclick="closeConfirm(true)">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS DROPDOWN -->
+<div class="status-dropdown hidden" id="statusDropdown">
+  <div class="status-option" onclick="setStatus('none')">      <span class="status-dot" style="background:var(--status-none)"></span>      Non contacté</div>
+  <div class="status-option" onclick="setStatus('unreached')"> <span class="status-dot" style="background:var(--status-unreached)"></span>  Pas atteint</div>
+  <div class="status-option" onclick="setStatus('refused')">   <span class="status-dot" style="background:var(--status-refused)"></span>    Refus</div>
+  <div class="status-option" onclick="setStatus('rdv')">       <span class="status-dot" style="background:var(--status-rdv)"></span>        RDV fixé</div>
+  <div class="status-option" onclick="setStatus('callback')">  <span class="status-dot" style="background:var(--status-callback)"></span>   Doit me recontacter</div>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-container" id="toasts"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────
+let state = JSON.parse(localStorage.getItem('gestreco') || 'null') || { clients: [] };
+let currentClientId = null;
+let editingClientId = null;
+let editingLeadId    = null;
+let currentFilter    = 'all';
+let confirmCallback  = null;
+let statusTargetLeadId = null;
+let statusTargetClientId = null;
+let sidebarFilter = '';
+
+const STATUS_LABELS = {
+  none:      'Non contacté',
+  unreached: 'Pas atteint',
+  refused:   'Refus',
+  rdv:       'RDV fixé',
+  callback:  'Doit me recontacter',
+};
+
+// ── PERSISTENCE ────────────────────────────────────────────────────────────
+function save() { localStorage.setItem('gestreco', JSON.stringify(state)); }
+function uid()  { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+// ── RENDER SIDEBAR ─────────────────────────────────────────────────────────
+function renderSidebar() {
+  const list = document.getElementById('clientList');
+  const q = sidebarFilter.toLowerCase();
+  const clients = state.clients.filter(c => c.name.toLowerCase().includes(q));
+
+  if (!clients.length) {
+    list.innerHTML = `<div class="table-empty">${q ? 'Aucun résultat' : 'Aucun client'}</div>`;
+    return;
+  }
+  list.innerHTML = clients.map(c => {
+    const leads = c.leads || [];
+    const active = currentClientId === c.id ? 'active' : '';
+    return `<div class="client-item ${active}" onclick="selectClient('${c.id}')">
+      <div>
+        <div class="client-name">${esc(c.name)}</div>
+        <div class="client-meta">${leads.length} lead${leads.length !== 1 ? 's' : ''}</div>
+      </div>
+      ${leads.length ? `<span class="badge">${leads.length}</span>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function filterClients(v) { sidebarFilter = v; renderSidebar(); }
+
+// ── VIEWS ──────────────────────────────────────────────────────────────────
+function showView(view) {
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('clientDetail').classList.add('hidden');
+
+  if (view === 'client') {
+    renderClientDetail();
+    document.getElementById('clientDetail').classList.remove('hidden');
+  } else {
+    document.getElementById('emptyState').classList.remove('hidden');
+  }
+}
+
+function selectClient(id) {
+  currentClientId = id;
+  currentFilter = 'all';
+  renderSidebar();
+  showView('client');
+}
+
+// ── CLIENT DETAIL ──────────────────────────────────────────────────────────
+function renderClientDetail() {
+  const c = state.clients.find(x => x.id === currentClientId);
+  if (!c) return;
+
+  const leads = c.leads || [];
+  const phase = c.date2 ? 2 : 1;
+  const filtered = currentFilter === 'all' ? leads : leads.filter(l => l.status === currentFilter);
+
+  document.getElementById('clientDetail').innerHTML = `
+    <div class="client-detail-header">
+      <div>
+        <div class="client-title">${esc(c.name)}</div>
+        <div class="client-subtitle">
+          ${c.date1 ? `1er RDV: ${fmtDate(c.date1)}` : ''}
+          ${c.date2 ? ` · 2ème RDV: ${fmtDate(c.date2)}` : ''}
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-ghost btn-sm" onclick="openEditClientModal('${c.id}')">✏️ Modifier</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteClient('${c.id}')">🗑️ Supprimer</button>
+      </div>
+    </div>
+
+    <span class="phase-badge phase-${phase}">
+      ${phase === 1 ? '📋 Phase 1 – Collecte des prénoms' : '✅ Phase 2 – Infos complètes'}
+    </span>
+
+    <!-- PHASE 1: PRÉNOMS -->
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>📝 Prénoms collectés (1er RDV)</h3>
+        <span style="font-size:0.78rem;color:var(--text-muted)">${(c.firstnames||[]).length} prénom(s)</span>
+      </div>
+      <div class="section-card-body">
+        <div class="names-grid" id="namesGrid">
+          ${(c.firstnames||[]).map(fn => `
+            <div class="name-chip">
+              ${esc(fn)}
+              <button class="remove-chip" title="Retirer" onclick="removeFirstname('${c.id}','${esc(fn)}')">×</button>
+            </div>
+          `).join('')}
+        </div>
+        <div class="add-name-row">
+          <input class="text-input" id="newFirstname" type="text" placeholder="Ajouter un prénom…"
+            onkeydown="if(event.key==='Enter') addFirstname('${c.id}')" />
+          <button class="btn btn-primary btn-sm" onclick="addFirstname('${c.id}')">Ajouter</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 2: LEADS -->
+    <div class="section-card">
+      <div class="section-card-header">
+        <h3>👥 Leads (2ème RDV)</h3>
+        <button class="btn btn-accent btn-sm" onclick="openNewLeadModal('${c.id}')">＋ Ajouter un lead</button>
+      </div>
+      <div class="section-card-body">
+        <div class="filter-row">
+          ${['all','none','unreached','refused','rdv','callback'].map(f => `
+            <button class="filter-btn ${currentFilter===f?'active':''}" data-f="${f}"
+              onclick="setFilter('${f}')">
+              ${f==='all' ? `Tous (${leads.length})` : `${STATUS_LABELS[f]} (${leads.filter(l=>l.status===f).length})`}
+            </button>
+          `).join('')}
+        </div>
+        <div class="leads-table-wrap">
+          ${renderLeadsTable(filtered, c.id)}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderLeadsTable(leads, clientId) {
+  if (!leads.length) return `<div class="table-empty">Aucun lead${currentFilter !== 'all' ? ' pour ce filtre' : ''}.</div>`;
+  return `<table>
+    <thead><tr>
+      <th>Prénom / Nom</th><th>Âge</th><th>Région</th><th>Métier</th>
+      <th>Téléphone</th><th>Lien</th><th>Statut</th><th>Notes</th><th></th>
+    </tr></thead>
+    <tbody>
+    ${leads.map(l => `<tr>
+      <td class="name-cell">${esc(l.firstname)} ${esc(l.lastname||'')}</td>
+      <td>${l.age||'—'}</td>
+      <td>${esc(l.region||'—')}</td>
+      <td>${esc(l.job||'—')}</td>
+      <td>${l.phone ? `<a href="tel:${esc(l.phone)}" style="color:var(--primary)">${esc(l.phone)}</a>` : '—'}</td>
+      <td>${esc(l.relation||'—')}</td>
+      <td>
+        <div class="status-select-wrap">
+          <span class="status-badge ${l.status||'none'}"
+            onclick="openStatusDropdown(event,'${clientId}','${l.id}')">
+            ${STATUS_LABELS[l.status||'none']}
+          </span>
+        </div>
+      </td>
+      <td style="max-width:160px;color:var(--text-muted);font-size:0.82rem">${esc(l.notes||'')}</td>
+      <td>
+        <div class="actions-cell">
+          <button class="btn btn-ghost btn-icon btn-sm" title="Modifier" onclick="openEditLeadModal('${clientId}','${l.id}')">✏️</button>
+          <button class="btn btn-danger btn-icon btn-sm" title="Supprimer" onclick="deleteLead('${clientId}','${l.id}')">🗑️</button>
+        </div>
+      </td>
+    </tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+
+// ── MODALS ─────────────────────────────────────────────────────────────────
+function openNewClientModal() {
+  editingClientId = null;
+  document.getElementById('clientModalTitle').textContent = 'Nouveau client';
+  document.getElementById('clientName').value = '';
+  document.getElementById('clientDate1').value = '';
+  document.getElementById('clientDate2').value = '';
+  openModal('clientModal');
+  setTimeout(() => document.getElementById('clientName').focus(), 80);
+}
+
+function openEditClientModal(id) {
+  const c = state.clients.find(x => x.id === id);
+  editingClientId = id;
+  document.getElementById('clientModalTitle').textContent = 'Modifier le client';
+  document.getElementById('clientName').value  = c.name;
+  document.getElementById('clientDate1').value = c.date1 || '';
+  document.getElementById('clientDate2').value = c.date2 || '';
+  openModal('clientModal');
+}
+
+function saveClient() {
+  const name  = document.getElementById('clientName').value.trim();
+  const date1 = document.getElementById('clientDate1').value;
+  const date2 = document.getElementById('clientDate2').value;
+  if (!name) { toast('Veuillez saisir le nom du client.', 'error'); return; }
+
+  if (editingClientId) {
+    const c = state.clients.find(x => x.id === editingClientId);
+    c.name = name; c.date1 = date1; c.date2 = date2;
+    toast('Client modifié.', 'success');
+  } else {
+    const c = { id: uid(), name, date1, date2, firstnames: [], leads: [] };
+    state.clients.unshift(c);
+    currentClientId = c.id;
+    toast('Client ajouté.', 'success');
+  }
+  save(); closeModal('clientModal'); renderSidebar();
+  if (currentClientId) showView('client');
+}
+
+function deleteClient(id) {
+  const c = state.clients.find(x => x.id === id);
+  confirm(`Supprimer "${c.name}" ?`, `Tous les leads associés seront supprimés.`, () => {
+    state.clients = state.clients.filter(x => x.id !== id);
+    if (currentClientId === id) { currentClientId = null; showView('empty'); }
+    save(); renderSidebar();
+    toast('Client supprimé.', 'success');
+  });
+}
+
+// ── FIRST NAMES ────────────────────────────────────────────────────────────
+function addFirstname(clientId) {
+  const inp = document.getElementById('newFirstname');
+  const val = inp.value.trim();
+  if (!val) return;
+  const c = state.clients.find(x => x.id === clientId);
+  if (!c.firstnames) c.firstnames = [];
+  if (c.firstnames.includes(val)) { toast('Ce prénom est déjà dans la liste.', 'error'); return; }
+  c.firstnames.push(val);
+  if (!c.leads) c.leads = [];
+  if (!c.leads.find(l => l.firstname === val && !l.lastname)) {
+    c.leads.push({ id: uid(), firstname: val, lastname: '', age: '', region: '', job: '', phone: '', relation: '', status: 'none', notes: '' });
+  }
+  inp.value = '';
+  save(); renderClientDetail(); renderSidebar();
+  toast(`"${val}" ajouté et créé dans les leads.`, 'success');
+}
+
+function removeFirstname(clientId, fn) {
+  const c = state.clients.find(x => x.id === clientId);
+  c.firstnames = c.firstnames.filter(x => x !== fn);
+  save(); renderClientDetail();
+}
+
+// ── LEADS ──────────────────────────────────────────────────────────────────
+function openNewLeadModal(clientId) {
+  editingLeadId = null;
+  const c = state.clients.find(x => x.id === clientId);
+  currentClientId = clientId;
+  document.getElementById('leadModalTitle').textContent = `Nouveau lead – ${c.name}`;
+  clearLeadForm();
+  openModal('leadModal');
+  setTimeout(() => document.getElementById('leadFirstname').focus(), 80);
+}
+
+function openEditLeadModal(clientId, leadId) {
+  const c = state.clients.find(x => x.id === clientId);
+  const l = c.leads.find(x => x.id === leadId);
+  editingLeadId = leadId;
+  currentClientId = clientId;
+  document.getElementById('leadModalTitle').textContent = `Modifier – ${l.firstname}`;
+  document.getElementById('leadFirstname').value = l.firstname  || '';
+  document.getElementById('leadLastname').value  = l.lastname   || '';
+  document.getElementById('leadAge').value       = l.age        || '';
+  document.getElementById('leadRegion').value    = l.region     || '';
+  document.getElementById('leadJob').value       = l.job        || '';
+  document.getElementById('leadPhone').value     = l.phone      || '';
+  document.getElementById('leadRelation').value  = l.relation   || '';
+  document.getElementById('leadStatus').value    = l.status     || 'none';
+  document.getElementById('leadNotes').value     = l.notes      || '';
+  openModal('leadModal');
+}
+
+function clearLeadForm() {
+  ['leadFirstname','leadLastname','leadAge','leadRegion','leadJob','leadPhone','leadRelation','leadNotes']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('leadStatus').value = 'none';
+}
+
+function saveLead() {
+  const firstname = document.getElementById('leadFirstname').value.trim();
+  if (!firstname) { toast('Le prénom est obligatoire.', 'error'); return; }
+  const c = state.clients.find(x => x.id === currentClientId);
+
+  const data = {
+    firstname,
+    lastname: document.getElementById('leadLastname').value.trim(),
+    age:      document.getElementById('leadAge').value || '',
+    region:   document.getElementById('leadRegion').value.trim(),
+    job:      document.getElementById('leadJob').value.trim(),
+    phone:    document.getElementById('leadPhone').value.trim(),
+    relation: document.getElementById('leadRelation').value.trim(),
+    status:   document.getElementById('leadStatus').value || 'none',
+    notes:    document.getElementById('leadNotes').value.trim(),
+  };
+
+  if (editingLeadId) {
+    const l = c.leads.find(x => x.id === editingLeadId);
+    Object.assign(l, data);
+    toast('Lead modifié.', 'success');
+  } else {
+    c.leads.push({ id: uid(), ...data });
+    toast('Lead ajouté.', 'success');
+  }
+  save(); closeModal('leadModal'); renderClientDetail(); renderSidebar();
+}
+
+function deleteLead(clientId, leadId) {
+  const c = state.clients.find(x => x.id === clientId);
+  const l = c.leads.find(x => x.id === leadId);
+  confirm(`Supprimer le lead "${l.firstname}" ?`, 'Cette action est irréversible.', () => {
+    c.leads = c.leads.filter(x => x.id !== leadId);
+    save(); renderClientDetail(); renderSidebar();
+    toast('Lead supprimé.', 'success');
+  });
+}
+
+// ── STATUS INLINE ──────────────────────────────────────────────────────────
+function openStatusDropdown(e, clientId, leadId) {
+  e.stopPropagation();
+  statusTargetClientId = clientId;
+  statusTargetLeadId   = leadId;
+  const dd = document.getElementById('statusDropdown');
+  const rect = e.target.getBoundingClientRect();
+  dd.style.top  = (rect.bottom + window.scrollY + 4) + 'px';
+  dd.style.left = (rect.left  + window.scrollX)      + 'px';
+  dd.style.position = 'fixed';
+  dd.classList.remove('hidden');
+}
+
+function setStatus(s) {
+  const c = state.clients.find(x => x.id === statusTargetClientId);
+  const l = c.leads.find(x => x.id === statusTargetLeadId);
+  l.status = s;
+  save(); closeStatusDropdown(); renderClientDetail(); renderSidebar();
+  toast(`Statut mis à jour : ${STATUS_LABELS[s]}`, 'success');
+}
+
+function closeStatusDropdown() {
+  document.getElementById('statusDropdown').classList.add('hidden');
+}
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#statusDropdown') && !e.target.closest('.status-badge')) closeStatusDropdown();
+});
+
+// ── FILTER ────────────────────────────────────────────────────────────────
+function setFilter(f) {
+  currentFilter = f;
+  renderClientDetail();
+}
+
+// ── MODAL HELPERS ─────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') {
+  closeModal('clientModal'); closeModal('leadModal'); closeStatusDropdown();
+}});
+
+// ── CONFIRM ───────────────────────────────────────────────────────────────
+function confirm(title, msg, cb) {
+  document.getElementById('confirmTitle').textContent = title;
+  document.getElementById('confirmMsg').textContent   = msg;
+  document.getElementById('confirmOverlay').classList.remove('hidden');
+  confirmCallback = cb;
+}
+function closeConfirm(ok) {
+  document.getElementById('confirmOverlay').classList.add('hidden');
+  if (ok && confirmCallback) confirmCallback();
+  confirmCallback = null;
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────────────
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toasts');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmtDate(d) {
+  if (!d) return '';
+  const [y,m,j] = d.split('-');
+  return `${j}.${m}.${y}`;
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+renderSidebar();
+if (state.clients.length) {
+  currentClientId = state.clients[0].id;
+  renderSidebar();
+  showView('client');
+}
+</script>
+</body>
+</html>

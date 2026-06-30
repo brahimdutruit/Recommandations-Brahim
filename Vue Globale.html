@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vue Globale – Brahim Recommandations SELECT</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --white: #ffffff;
+      --primary: #1a3c5e;
+      --primary-light: #2a5a8a;
+      --accent: #c8a84b;
+      --accent-light: #e8c96e;
+      --text: #1e2a38;
+      --text-muted: #6b7a8d;
+      --border: #dce3ed;
+      --danger: #c0392b;
+      --radius: 10px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08);
+      --shadow-lg: 0 4px 24px rgba(0,0,0,0.13);
+
+      --status-none: #95a5a6;
+      --status-none-bg: #ecf0f1;
+      --status-unreached: #2980b9;
+      --status-unreached-bg: #d6eaf8;
+      --status-refused: #c0392b;
+      --status-refused-bg: #fadbd8;
+      --status-rdv: #27ae60;
+      --status-rdv-bg: #d5f5e3;
+      --status-callback: #e67e22;
+      --status-callback-bg: #fdebd0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 0 28px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+      position: sticky; top: 0; z-index: 100;
+    }
+    header h1 {
+      font-size: 1.25rem; font-weight: 700; letter-spacing: 0.5px;
+      font-family: 'Baskerville Old Face', 'Baskerville', 'Book Antiqua', serif;
+      font-style: italic;
+    }
+    header h1 span { color: var(--accent); }
+    .back-btn {
+      padding: 7px 16px; border-radius: 7px; font-size: 0.87rem; font-weight: 600;
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(255,255,255,0.1); color: #fff;
+      display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+      text-decoration: none;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.2); }
+
+    .page { max-width: 1300px; margin: 0 auto; padding: 32px 28px; }
+
+    /* ── STATS ── */
+    .stats-row { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 28px; }
+    .stat-card {
+      background: var(--white); border-radius: 12px; padding: 18px 24px;
+      box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 4px;
+      min-width: 130px; flex: 1; border-top: 3px solid var(--border);
+    }
+    .stat-card .stat-value { font-size: 2rem; font-weight: 800; color: var(--primary); }
+    .stat-card .stat-label { font-size: 0.76rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* ── TOOLBAR ── */
+    .toolbar {
+      background: var(--white); border-radius: var(--radius);
+      box-shadow: var(--shadow); padding: 16px 20px;
+      display: flex; gap: 16px; flex-wrap: wrap; align-items: center;
+      margin-bottom: 20px;
+    }
+    .toolbar-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 180px; }
+    .toolbar-group label { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .toolbar-group select, .toolbar-group input {
+      padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px;
+      font-size: 0.88rem; color: var(--text); outline: none; background: var(--white);
+    }
+    .toolbar-group select:focus, .toolbar-group input:focus { border-color: var(--primary-light); }
+
+    .sort-btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .sort-btn {
+      padding: 6px 14px; border-radius: 99px; font-size: 0.8rem; font-weight: 600;
+      border: 1.5px solid var(--border); background: var(--white); cursor: pointer;
+      transition: all 0.15s; color: var(--text-muted); white-space: nowrap;
+    }
+    .sort-btn.active { border-color: var(--primary); color: var(--primary); background: #eef4fb; }
+
+    /* ── TABLE ── */
+    .section-card {
+      background: var(--white); border-radius: var(--radius);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .section-card-header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .section-card-header h2 { font-size: 1rem; font-weight: 700; color: var(--primary); }
+    .section-card-header span { font-size: 0.82rem; color: var(--text-muted); }
+
+    .leads-table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th {
+      text-align: left; padding: 10px 14px; font-size: 0.74rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted);
+      border-bottom: 2px solid var(--border); white-space: nowrap;
+      cursor: pointer; user-select: none;
+    }
+    th:hover { color: var(--primary); }
+    th .sort-indicator { margin-left: 4px; opacity: 0.5; }
+    th.sorted { color: var(--primary); }
+    th.sorted .sort-indicator { opacity: 1; }
+    td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fafbfd; }
+    td.name-cell { font-weight: 700; color: var(--primary); white-space: nowrap; }
+    td.client-cell { font-weight: 600; color: var(--primary-light); white-space: nowrap; }
+
+    .table-empty { text-align: center; padding: 48px; color: var(--text-muted); font-size: 0.9rem; }
+
+    /* ── STATUS BADGE ── */
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700;
+      white-space: nowrap; border: 1.5px solid transparent;
+    }
+    .status-badge::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .status-badge.none      { color: var(--status-none);      background: var(--status-none-bg);      border-color: var(--status-none); }
+    .status-badge.none::before      { background: var(--status-none); }
+    .status-badge.unreached { color: var(--status-unreached); background: var(--status-unreached-bg); border-color: var(--status-unreached); }
+    .status-badge.unreached::before { background: var(--status-unreached); }
+    .status-badge.refused   { color: var(--status-refused);   background: var(--status-refused-bg);   border-color: var(--status-refused); }
+    .status-badge.refused::before   { background: var(--status-refused); }
+    .status-badge.rdv       { color: var(--status-rdv);       background: var(--status-rdv-bg);       border-color: var(--status-rdv); }
+    .status-badge.rdv::before       { background: var(--status-rdv); }
+    .status-badge.callback  { color: var(--status-callback);  background: var(--status-callback-bg);  border-color: var(--status-callback); }
+    .status-badge.callback::before  { background: var(--status-callback); }
+
+    /* ── GROUP VIEW ── */
+    .group-block { margin-bottom: 24px; }
+    .group-title {
+      font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;
+      color: var(--text-muted); padding: 10px 0 6px; display: flex; align-items: center; gap: 8px;
+    }
+    .group-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    @media (max-width: 700px) {
+      .page { padding: 16px; }
+      .stats-row .stat-card { min-width: 100px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1><span>Brahim</span> - recommandations <span>SELECT</span></h1>
+  <a class="back-btn" href="Brahim - Recommandations SELECT.html">← Retour</a>
+</header>
+
+<div class="page">
+
+  <!-- STATS -->
+  <div class="stats-row" id="statsRow"></div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <label>Trier par</label>
+      <div class="sort-btn-row" id="sortBtns">
+        <button class="sort-btn active" data-sort="client" onclick="setSort('client')">Client</button>
+        <button class="sort-btn" data-sort="status"  onclick="setSort('status')">Statut</button>
+        <button class="sort-btn" data-sort="name"    onclick="setSort('name')">Nom</button>
+        <button class="sort-btn" data-sort="region"  onclick="setSort('region')">Région</button>
+      </div>
+    </div>
+    <div class="toolbar-group">
+      <label>Filtrer par statut</label>
+      <select id="filterStatus" onchange="render()">
+        <option value="all">Tous les statuts</option>
+        <option value="none">Non contacté</option>
+        <option value="unreached">Pas atteint</option>
+        <option value="refused">Refus</option>
+        <option value="rdv">RDV fixé</option>
+        <option value="callback">Doit me recontacter</option>
+      </select>
+    </div>
+    <div class="toolbar-group">
+      <label>Filtrer par client</label>
+      <select id="filterClient" onchange="render()">
+        <option value="all">Tous les clients</option>
+      </select>
+    </div>
+    <div class="toolbar-group">
+      <label>Recherche</label>
+      <input type="text" id="searchInput" placeholder="Nom, prénom, région…" oninput="render()" />
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="section-card">
+    <div class="section-card-header">
+      <h2 id="tableTitle">Tous les leads</h2>
+      <span id="tableCount"></span>
+    </div>
+    <div class="leads-table-wrap">
+      <div id="tableBody"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const STATUS_LABELS = {
+  none:      'Non contacté',
+  unreached: 'Pas atteint',
+  refused:   'Refus',
+  rdv:       'RDV fixé',
+  callback:  'Doit me recontacter',
+};
+const STATUS_ORDER = { rdv: 0, callback: 1, none: 2, unreached: 3, refused: 4 };
+
+let state = JSON.parse(localStorage.getItem('gestreco') || 'null') || { clients: [] };
+let currentSort = 'client';
+let sortDir = 1;
+
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function getAllLeads() {
+  return state.clients.flatMap(c =>
+    (c.leads || []).map(l => ({ ...l, _client: c.name, _clientId: c.id }))
+  );
+}
+
+function setSort(s) {
+  if (currentSort === s) { sortDir *= -1; }
+  else { currentSort = s; sortDir = 1; }
+  document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === s));
+  render();
+}
+
+function renderStats(leads) {
+  const counts = { none:0, unreached:0, refused:0, rdv:0, callback:0 };
+  leads.forEach(l => counts[l.status || 'none']++);
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card" style="border-top-color:var(--primary)">
+      <div class="stat-value">${leads.length}</div>
+      <div class="stat-label">Total leads</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--status-rdv)">
+      <div class="stat-value" style="color:var(--status-rdv)">${counts.rdv}</div>
+      <div class="stat-label">RDV fixés</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--status-callback)">
+      <div class="stat-value" style="color:var(--status-callback)">${counts.callback}</div>
+      <div class="stat-label">À recontacter</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--status-none)">
+      <div class="stat-value" style="color:var(--status-none)">${counts.none}</div>
+      <div class="stat-label">Non contactés</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--status-unreached)">
+      <div class="stat-value" style="color:var(--status-unreached)">${counts.unreached}</div>
+      <div class="stat-label">Pas atteints</div>
+    </div>
+    <div class="stat-card" style="border-top-color:var(--status-refused)">
+      <div class="stat-value" style="color:var(--status-refused)">${counts.refused}</div>
+      <div class="stat-label">Refus</div>
+    </div>
+  `;
+}
+
+function renderClientFilter() {
+  const sel = document.getElementById('filterClient');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">Tous les clients</option>' +
+    state.clients.map(c => `<option value="${esc(c.id)}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+}
+
+function sortLeads(leads) {
+  return [...leads].sort((a, b) => {
+    let va, vb;
+    if (currentSort === 'client')  { va = a._client.toLowerCase(); vb = b._client.toLowerCase(); }
+    if (currentSort === 'status')  { va = STATUS_ORDER[a.status||'none'] ?? 9; vb = STATUS_ORDER[b.status||'none'] ?? 9; }
+    if (currentSort === 'name')    { va = (a.firstname+a.lastname).toLowerCase(); vb = (b.firstname+b.lastname).toLowerCase(); }
+    if (currentSort === 'region')  { va = (a.region||'').toLowerCase(); vb = (b.region||'').toLowerCase(); }
+    if (va < vb) return -1 * sortDir;
+    if (va > vb) return  1 * sortDir;
+    return 0;
+  });
+}
+
+function rowHtml(l) {
+  return `<tr>
+    <td class="name-cell">${esc(l.firstname)} ${esc(l.lastname||'')}</td>
+    <td class="client-cell">${esc(l._client)}</td>
+    <td>${l.age||'—'}</td>
+    <td>${esc(l.region||'—')}</td>
+    <td>${esc(l.job||'—')}</td>
+    <td>${l.phone ? `<a href="tel:${esc(l.phone)}" style="color:var(--primary)">${esc(l.phone)}</a>` : '—'}</td>
+    <td>${esc(l.relation||'—')}</td>
+    <td><span class="status-badge ${l.status||'none'}">${STATUS_LABELS[l.status||'none']}</span></td>
+    <td style="max-width:160px;color:var(--text-muted);font-size:0.82rem">${esc(l.notes||'')}</td>
+  </tr>`;
+}
+
+const TABLE_HEAD = `<table>
+  <thead><tr>
+    <th>Prénom / Nom</th>
+    <th>Client recommandant</th>
+    <th>Âge</th><th>Région</th><th>Métier</th>
+    <th>Téléphone</th><th>Lien</th><th>Statut</th><th>Notes</th>
+  </tr></thead><tbody>`;
+
+function render() {
+  state = JSON.parse(localStorage.getItem('gestreco') || 'null') || { clients: [] };
+  renderClientFilter();
+
+  const filterStatus = document.getElementById('filterStatus').value;
+  const filterClient = document.getElementById('filterClient').value;
+  const q = (document.getElementById('searchInput').value || '').toLowerCase();
+
+  let leads = getAllLeads().filter(l => {
+    if (filterStatus !== 'all' && (l.status||'none') !== filterStatus) return false;
+    if (filterClient !== 'all' && l._clientId !== filterClient) return false;
+    if (q) {
+      const hay = [l.firstname, l.lastname, l.region, l.job, l._client, l.relation, l.notes].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  renderStats(getAllLeads()); // stats always on full data
+  document.getElementById('tableCount').textContent = `${leads.length} lead(s) affichés`;
+
+  const sorted = sortLeads(leads);
+
+  if (!sorted.length) {
+    document.getElementById('tableBody').innerHTML = `<div class="table-empty">Aucun lead ne correspond aux filtres sélectionnés.</div>`;
+    return;
+  }
+
+  // Grouping when sorting by client or status
+  if (currentSort === 'client' || currentSort === 'status') {
+    const key = currentSort === 'client' ? '_client' : 'status';
+    const groups = {};
+    sorted.forEach(l => {
+      const gk = currentSort === 'client' ? l._client : (STATUS_LABELS[l.status||'none']);
+      if (!groups[gk]) groups[gk] = [];
+      groups[gk].push(l);
+    });
+    let html = '';
+    for (const [gk, gLeads] of Object.entries(groups)) {
+      html += `<div class="group-block">
+        <div class="group-title">${esc(gk)} <span style="font-weight:400;font-size:0.75rem">(${gLeads.length})</span></div>
+        ${TABLE_HEAD}${gLeads.map(rowHtml).join('')}</tbody></table>
+      </div>`;
+    }
+    document.getElementById('tableBody').innerHTML = html;
+  } else {
+    document.getElementById('tableBody').innerHTML = TABLE_HEAD + sorted.map(rowHtml).join('') + '</tbody></table>';
+  }
+}
+
+// Poll for localStorage changes (data updated in main app)
+setInterval(() => {
+  const fresh = JSON.parse(localStorage.getItem('gestreco') || 'null') || { clients: [] };
+  if (JSON.stringify(fresh) !== JSON.stringify(state)) render();
+}, 2000);
+
+render();
+</script>
+</body>
+</html>
