@@ -1,0 +1,12 @@
+{
+  "name": "Brahim – Recommandations SELECT",
+  "short_name": "GestReco",
+  "description": "Gestion des recommandations Swiss Life Select",
+  "start_url": "Brahim%20-%20Recommandations%20SELECT.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#1a3c5e",
+  "background_color": "#f4f6f9",
+  "lang": "fr"
+}

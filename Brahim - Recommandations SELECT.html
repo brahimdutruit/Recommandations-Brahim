@@ -2,7 +2,26 @@
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="GestReco" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <script>
+    // Génère l'icône pour "Ajouter à l'écran d'accueil" sur iPhone/iPad
+    (function() {
+      var c = document.createElement('canvas'); c.width = c.height = 180;
+      var x = c.getContext('2d');
+      x.fillStyle = '#1a3c5e'; x.fillRect(0, 0, 180, 180);
+      x.fillStyle = '#c8a84b'; x.font = 'italic bold 96px Georgia,serif';
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText('G', 90, 98);
+      var l = document.createElement('link');
+      l.rel = 'apple-touch-icon'; l.href = c.toDataURL();
+      document.head.appendChild(l);
+    })();
+  </script>
   <title>GestReco – Gestion des Recommandations</title>
   <style>
     :root {
@@ -34,6 +53,7 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    .hidden { display: none !important; }
 
     body {
       font-family: 'Segoe UI', system-ui, sans-serif;
@@ -330,28 +350,55 @@
     .confirm-box p  { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 20px; }
     .confirm-btns   { display: flex; gap: 10px; justify-content: center; }
 
-    @media (max-width: 700px) {
-      .app { flex-direction: column; height: auto; }
-      .sidebar { width: 100%; height: auto; max-height: 220px; }
+    /* ── SIDEBAR TOGGLE (mobile/tablette) ── */
+    .sidebar-toggle {
+      display: none; background: transparent; color: #fff;
+      border: 1px solid rgba(255,255,255,0.3); border-radius: 6px;
+      padding: 5px 11px; cursor: pointer; font-size: 1.3rem; line-height: 1;
+      flex-shrink: 0;
+    }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0; top: 60px;
+      background: rgba(0,0,0,0.4); z-index: 150;
+    }
+    .sidebar-backdrop.open { display: block; }
+
+    @media (max-width: 960px) {
+      .sidebar-toggle { display: flex; align-items: center; }
+      .sidebar {
+        position: fixed !important; left: -300px; top: 60px;
+        height: calc(100vh - 60px); z-index: 200;
+        transition: left 0.25s ease; width: 280px !important;
+        min-width: 280px !important;
+      }
+      .sidebar.open { left: 0; box-shadow: 4px 0 24px rgba(0,0,0,0.2); }
+      .app { height: auto !important; min-height: calc(100vh - 60px); }
       .main { padding: 16px; }
       .form-grid { grid-template-columns: 1fr; }
-      .stats-row .stat-card { min-width: 100px; }
+    }
+    @media (max-width: 480px) {
+      .stats-row .stat-card { min-width: 80px; }
+      .client-title { font-size: 1.15rem; }
+      .header-actions .btn-hide-mobile { display: none; }
     }
   </style>
 </head>
 <body>
 
 <header>
-  <h1><span>Brahim</span> - recommandations <span>SELECT</span></h1>
+  <div style="display:flex;align-items:center;gap:12px;min-width:0">
+    <button class="sidebar-toggle" onclick="toggleSidebar()" aria-label="Menu">☰</button>
+    <h1 style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span>Brahim</span> - recommandations <span>SELECT</span></h1>
+  </div>
   <div class="header-actions">
-    <button class="btn btn-ghost btn-sm" onclick="window.open('Vue Globale.html','_blank')">📊 Vue globale</button>
+    <button class="btn btn-ghost btn-sm btn-hide-mobile" onclick="window.open('Vue Globale.html','_blank')">📊 Vue globale</button>
     <button class="btn btn-accent btn-sm" onclick="openNewClientModal()">＋ Nouveau client</button>
   </div>
 </header>
 
 <div class="app">
   <!-- SIDEBAR -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
       <h2>Mes clients</h2>
       <input class="search-input" type="text" placeholder="Rechercher un client…" oninput="filterClients(this.value)" />
@@ -359,8 +406,13 @@
     <div class="client-list" id="clientList"></div>
     <div class="sidebar-footer">
       <button class="btn btn-primary btn-full btn-sm" onclick="openNewClientModal()">＋ Ajouter un client</button>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center;font-size:0.78rem" onclick="exportData()" title="Télécharger vos données pour les transférer sur un autre appareil">💾 Sauvegarder</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1;justify-content:center;font-size:0.78rem" onclick="importData()" title="Charger des données depuis un fichier sauvegardé">📂 Restaurer</button>
+      </div>
     </div>
   </aside>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
 
   <!-- MAIN -->
   <main class="main" id="mainContent">
@@ -492,6 +544,7 @@
 
 <!-- TOASTS -->
 <div class="toast-container" id="toasts"></div>
+<input type="file" id="importFile" accept=".json" style="display:none" onchange="handleImport(event)" />
 
 <script>
 // ── STATE ──────────────────────────────────────────────────────────────────
@@ -560,6 +613,7 @@ function selectClient(id) {
   currentFilter = 'all';
   renderSidebar();
   showView('client');
+  closeSidebar();
 }
 
 // ── CLIENT DETAIL ──────────────────────────────────────────────────────────
@@ -897,12 +951,68 @@ function fmtDate(d) {
   return `${j}.${m}.${y}`;
 }
 
+// ── SIDEBAR TOGGLE ────────────────────────────────────────────────────────
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarBackdrop').classList.toggle('open');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebarBackdrop').classList.remove('open');
+}
+
+// ── EXPORT / IMPORT ───────────────────────────────────────────────────────
+function exportData() {
+  const json = JSON.stringify(state, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = 'gestreco-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Données sauvegardées. Transférez le fichier sur votre autre appareil puis utilisez "Restaurer".', 'success');
+}
+
+function importData() {
+  document.getElementById('importFile').click();
+}
+
+function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!Array.isArray(data.clients)) throw new Error('format invalide');
+      state = data;
+      save();
+      currentClientId = state.clients.length ? state.clients[0].id : null;
+      renderSidebar();
+      if (currentClientId) showView('client');
+      else showView('empty');
+      toast(state.clients.length + ' client(s) importé(s) avec succès.', 'success');
+    } catch {
+      toast('Fichier invalide. Utilisez un fichier exporté depuis cette application.', 'error');
+    }
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
 // ── INIT ──────────────────────────────────────────────────────────────────
 renderSidebar();
 if (state.clients.length) {
   currentClientId = state.clients[0].id;
   renderSidebar();
   showView('client');
+}
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('./sw.js').catch(function() {});
 }
 </script>
 </body>
